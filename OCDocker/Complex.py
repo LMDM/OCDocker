@@ -31,7 +31,7 @@ the ligand.
 
 They are imported as:
 
-import OCDocker.Complex as ocpc
+import OCDocker.Complex as occ
 '''
 
 # Classes
@@ -46,10 +46,27 @@ class Complex:
         self.molecule = self.__loadMol(molecule)
 
     def __loadMol(self, molecule):
-        """
-        Load a molecule pdb if a path is provided or just assign the Mol object to the molecule
-        """
-        return molecule
+        '''
+        Load a molecule pdb if a path is provided or just assign the Mol object to the molecule.
+        '''
+        return loadMol(molecule)
 
+    def print_attributes(self):
+        '''
+        Print the class attributes.
+        Input:
+          -
+        Return:
+          -
+        '''
+        print(f"Name:     '{self.name if self.name else '-' }'")
+        print(f"Molecule: '{self.molecule if self.molecule else '-' }'")
+
+        return
 # Functions
 ###############################################################################
+def loadMol(molecule):
+    '''
+    Load a molecule pdb if a path is provided or just assign the Mol object to the molecule.
+    '''
+    return molecule
