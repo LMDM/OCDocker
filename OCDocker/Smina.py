@@ -691,7 +691,7 @@ def read_smina_log(path: str) -> Union[Dict[str, List[Union[str, float]]], int]:
     # Check if file exists
     if os.path.isfile(path):
         # Create a dictionary to store the info
-        data = {"smina_mode": [], "smina_affinity": []}
+        data = {"smina_affinity": []}
 
         # Initiate the last read line as empty
         lastReadLine = ""
@@ -702,18 +702,12 @@ def read_smina_log(path: str) -> Union[Dict[str, List[Union[str, float]]], int]:
             if line.startswith("-----+"):
                 # Split the last line
                 lastLine = lastReadLine.split()
-                data["smina_mode"].append(lastLine[0])
                 data["smina_affinity"].append(lastLine[1])
                 break
 
             # Assign the last read line as the current line
             lastReadLine = line
         
-        # Check if the len of the data["smina_mode"] is 0
-        if len(data["smina_mode"]) == 0:
-            # Assign np.Nan to it
-            data["smina_mode"].append(np.NaN)
-
         # Check if the len of the data["smina_affinity"] is 0
         if len(data["smina_affinity"]) == 0:
             data["smina_affinity"].append(np.NaN)
