@@ -365,7 +365,7 @@ class Smina:
 
 ## Public ##
 def gen_smina_conf(boxFile: str, confFile: str, receptor: str) -> int:
-    '''Convert a box (DUDE like format) to vina input.
+    '''Convert a box (DUDE like format) to smina input.
 
     Parameters
     ----------
@@ -413,9 +413,11 @@ def gen_smina_conf(boxFile: str, confFile: str, receptor: str) -> int:
     try:
         # Now open the conf file to write
         with open(confFile, 'w') as conf_file:
-            conf_file.write(f"receptor = {receptor}\n\n");
+            conf_file.write(f"receptor = {receptor}\n\n")
+
             if smina_custom_scoring.lower() != "no":
                 conf_file.write(f"custom_scoring = {smina_custom_scoring}\n")
+
             if smina_custom_atoms.lower() != "no":
                 conf_file.write(f"custom_atoms = {smina_custom_atoms}\n")
 
@@ -426,13 +428,17 @@ def gen_smina_conf(boxFile: str, confFile: str, receptor: str) -> int:
             conf_file.write(f"size_y = {lines[1][1]}\n")
             conf_file.write(f"size_z = {lines[1][2]}\n\n")
 
-            conf_file.write(f"minimize_iters = {smina_minimize_iters}\n")
+            if smina_minimize_iters.lower() != "no":
+                conf_file.write(f"minimize_iters = {smina_minimize_iters}\n")
+
             conf_file.write(f"approximation = {smina_approximation}\n")
             conf_file.write(f"factor = {smina_factor}\n")
             conf_file.write(f"force_cap = {smina_force_cap}\n")
 
             if smina_user_grid.lower() != "no":
-                conf_file.write(f"user_grid = {smina_custom_scoring}\n")
+                conf_file.write(f"user_grid = {smina_user_grid}\n")
+
+            if smina_user_grid_lambda.lower() != "no":
                 conf_file.write(f"user_grid_lambda = {smina_user_grid_lambda}\n")
 
             conf_file.write(f"energy_range = {smina_energy_range}\n")
@@ -691,7 +697,7 @@ def read_smina_log(path: str) -> Union[Dict[str, List[Union[str, float]]], int]:
     # Check if file exists
     if os.path.isfile(path):
         # Create a dictionary to store the info
-        data = {"smina_mode": [], "smina_affinity": []}
+        data = {"smina_affinity": []}
 
         # Initiate the last read line as empty
         lastReadLine = ""
@@ -702,18 +708,12 @@ def read_smina_log(path: str) -> Union[Dict[str, List[Union[str, float]]], int]:
             if line.startswith("-----+"):
                 # Split the last line
                 lastLine = lastReadLine.split()
-                data["smina_mode"].append(lastLine[0])
                 data["smina_affinity"].append(lastLine[1])
                 break
 
             # Assign the last read line as the current line
             lastReadLine = line
         
-        # Check if the len of the data["smina_mode"] is 0
-        if len(data["smina_mode"]) == 0:
-            # Assign np.Nan to it
-            data["smina_mode"].append(np.NaN)
-
         # Check if the len of the data["smina_affinity"] is 0
         if len(data["smina_affinity"]) == 0:
             data["smina_affinity"].append(np.NaN)
