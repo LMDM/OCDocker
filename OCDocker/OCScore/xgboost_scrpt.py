@@ -8,7 +8,7 @@ import numpy as np
 
 from scipy.cluster.hierarchy import leaves_list, linkage
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
-from sklearn.metrics import auc, roc_curve
+from sklearn.metrics import auc, mean_squared_error, roc_curve
 from sklearn.model_selection import ParameterGrid, train_test_split
 from tqdm import tqdm
 from xgboost import XGBRegressor
@@ -994,3 +994,81 @@ study_fs, best_features_fs, best_score_fs = optimize_feature_selection(
     verbose = verbose, 
     instance_id = 0
 )
+
+# Convert 100011 to true false
+best_features_fs = [bool(int(i)) for i in best_features_fs]
+
+# Get the best features names
+best_features_names = X_train.columns[best_features_fs]
+
+# Create a filtered dataset for X
+X_train_filtered = X_train[best_features_names]
+X_test_filtered = X_test[best_features_names]
+
+# If the validation set is not None, create a filtered validation set
+if X_val is not None:
+    X_val_filtered = X_val[best_features_names] # type: ignore
+
+# Create the XGBoost model final optimizer
+print("Running XGBoost final optimization...")
+
+# Create the XGBoostOptimizer object
+xgb = PreXGBoostOptimizer(X_train_filtered, y_train, X_test_filtered, y_test, X_val_filtered, y_val, params = {}, use_gpu = True, early_stopping_rounds = 50, random_state = 42, verbose = False)
+
+# If the X_val is None, the direction is set to maximize
+if X_val is None:
+    # Run the optimization
+    study_post, best_params_post, best_score_post = xgb.optimize(study_name = "XGBoost optimization", direction = "maximize", n_trials = 10000, n_jobs = n_jobs)
+else:
+    # Run the optimization
+    study_post, best_params_post, best_score_post = xgb.optimize(study_name = "XGBoost optimization", direction = "minimize", n_trials = 10000, n_jobs = n_jobs)
+
+# Create a dict to hold the RMSE for each score
+rmse_dict = {}
+
+# For each score
+for score in score_columns:
+    # Get the RMSE for each score
+    rmse_dict[score] = np.sqrt(mean_squared_error(y_test, X_test[score]))
+
+import optuna
+
+# Get all the non pruned runs from the study_post
+non_pruned_trials = [t for t in study_post.trials if t.state == optuna.trial.TrialState.COMPLETE]
+
+# Get the AUC and RMSE for each trial
+aucs = [t.user_attrs['AUC'] for t in non_pruned_trials]
+rmses = [t.value for t in non_pruned_trials]
+
+def plot_auc_vs_rmse(aucs, rmses, filename = "auc_vs_rmse.png"):
+    """
+    Plot the AUC vs RMSE with regression line using seaborn.
+    """
+
+    # Plot
+    plt.figure(figsize=(10, 6))
+
+    # Create a DataFrame
+    df = pd.DataFrame({'AUC': aucs,
+                          'RMSE': rmses})
+    
+    # Plot the AUC vs RMSE
+    sns.scatterplot(data = df, x = 'AUC', y = 'RMSE', color = 'skyblue')
+
+    # Add a regression line
+    sns.regplot(data = df, x = 'AUC', y = 'RMSE', scatter = False, color = 'black')
+
+    # Add labels and title
+    plt.xlabel('AUC')
+    plt.ylabel('RMSE')
+    plt.title('AUC vs RMSE')
+    plt.tight_layout()
+
+    # Save and show plot
+    plt.savefig(filename, dpi=300)
+    plt.close()
+
+# Plot the AUC vs RMSE with regression line
+plot_auc_vs_rmse(aucs, rmses, filename = "auc_vs_rmse.png")
+
+
