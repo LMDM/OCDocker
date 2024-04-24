@@ -483,7 +483,7 @@ import optuna
 from multiprocessing import Pool
 from urllib.parse import quote_plus
 
-from TransOptimizer import TransOptimizer, TransformerModel
+from TransOptimizer import TransOptimizer, Transformer
 from optuna.samplers import TPESampler
 
 def Transworker(
@@ -528,8 +528,8 @@ def Transworker(
         )
         print(f"Process {id} completed {sampler_name} optimization")
 
-num_processes = 4
-storage_id = 24
+num_processes = 1
+storage_id = 25
 storage = f"mysql+pymysql://ocdocker:{quote_plus('@Kp3sRv9t@')}@localhost:3306/optimization"
 run_NN_optimization = True
 explained_variance = 0.95
@@ -585,13 +585,13 @@ for i in range(n_models):
     best_params = best_trial.params
 
     # Initialize the trainer
-    Trans_model = TransformerModel( # TODO: Continue from here
-        X_train.shape[1],
-        1,
-        best_params,
-        random_seed = 42,
-        use_gpu = True, 
-        verbose = False
+    Trans_model = Transformer(
+        input_size   = X_train.shape[1],
+        output_size  = 1,
+        trans_params = best_params,
+        random_seed  = 42,
+        use_gpu      = True,
+        verbose      = False
     )
 
     # Reset the random seeds
@@ -602,12 +602,12 @@ for i in range(n_models):
     torch.cuda.manual_seed_all(42)
 
     # Train the model
-    model = NN_model.train_model(
-        new_X_train, 
+    model = Transformer.train_model(
+        X_train, # type: ignore
         y_train, 
-        new_X_test, 
+        X_test, 
         y_test, 
-        new_X_val, 
+        X_val, 
         y_val
     )
 
@@ -619,30 +619,20 @@ for i in range(n_models):
     torch.cuda.manual_seed_all(42)
     
     # Append the model to the list
-    models.append(NN_model)
+    models.append(Trans_model)
 
     # Make predictions
-    if isinstance(new_X_val, list):
-        predictions.append(
-            NN_model.NN(
-                [torch.tensor(
-                    np.asarray(new_X_val[j]), 
-                    dtype=torch.float32
-                ).to(torch.device('cuda')) for j in range(len(new_X_val))]
-            ).cpu().detach().numpy()
-        )
-    else:
-        predictions.append(
-            NN_model.NN(
-                torch.tensor(
-                    np.asarray(new_X_val), 
-                    dtype=torch.float32
-                ).to(torch.device('cuda'))
-            ).cpu().detach().numpy()
-        )
+    predictions.append(
+        Trans_model.trans(
+            torch.tensor(
+                np.asarray(X_val),
+                dtype=torch.float32
+            ).to(torch.device('cuda'))
+        ).cpu().detach().numpy()
+    )
 
     # Save the model
-    torch.save(model, f'/data/hd4tb/OCDocker/data/ocdb/models/NN_model_{i}.pt')
+    torch.save(model, f'/data/hd4tb/OCDocker/data/ocdb/models/Trans_model_{i}.pt')
 
 # Convert predictions to a DataFrame
 predictions_df = pd.DataFrame(np.asarray(predictions).reshape(len(predictions), predictions[0].shape[0]).T)
@@ -674,4 +664,4 @@ for col in full_selected_values_df.columns:
 auc_df = pd.DataFrame(auc_dict, index = ['AUC']).T
 
 # Save the full_selected_values_df values to csv
-full_selected_values_df.to_csv('full_selected_values_df.csv')
+full_selected_values_df.to_csv('full_selected_values_df_trans.csv')
